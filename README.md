@@ -89,6 +89,13 @@ Validate a scene by decoding both video streams and checking the depth data agai
 python -m habi12k validate "/path/to/HABI-12K/1K/<scene_id>"
 ```
 
+## License
+
+- **Dataset** · [Creative Commons Attribution-NonCommercial 4.0 International (CC-BY-NC-4.0)](https://creativecommons.org/licenses/by-nc/4.0/)
+- **Dataset loading code** · [Apache License 2.0 (Apache-2.0)](LICENSE)
+
+For commercial use of the dataset, please contact <chenanpei@westlake.edu.cn>.
+
 ## Citation
 
 ```bibtex
