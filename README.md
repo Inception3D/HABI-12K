@@ -88,3 +88,15 @@ python -m habi12k validate "/path/to/HABI-12K/1K/<scene_id>"
 ```
 
 ## Citation
+
+```bibtex
+@misc{wu2026habi12ksyntheticindoorworld,
+  title         = {HABI-12K: A Synthetic Indoor World Dataset},
+  author        = {Sibo Wu and Xiaoqian Liang and Zidu Wang and Anpei Chen},
+  year          = {2026},
+  eprint        = {2611.37118},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2611.37118},
+}
+```
