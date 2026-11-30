@@ -26,6 +26,8 @@ python scripts/download.py --groups 1K --modalities rgb --dry-run
 
 Use `--groups` to select one or more groups and `--modalities` to select any of `rgb`, `normal`, `depth`, and `metadata`. The loader requires `metadata` (`transforms.json`) and uses depth when reading normals. Omit `--groups` to include all currently published groups. Files keep their repository paths under `HABI-12K/`. Use `--output-dir` to choose another destination. Rerun the same command to resume a download via `https://hf-mirror.com`.
 
+The downloader retrieves the files available in the selected groups. During the upload, some scenes may have RGB, normals, and metadata before their `depth.h5` becomes available.
+
 ## Data format
 
 The main dataset is organized into `1K` through `12K`, and the held-out scenes are under `HABI-Bench`. Every group uses the scene layout shown under `1K/`.
@@ -36,9 +38,7 @@ HABI-12K/
 │   └── <scene_id>/
 │       ├── rgb.mkv
 │       ├── normal.mkv
-│       ├── depth/
-│       │   ├── 000000.exr
-│       │   └── 000001.exr
+│       ├── depth.h5
 │       └── transforms.json
 ├── 2K/
 ├── ...
@@ -51,10 +51,12 @@ HABI-12K/
 | --- | --- |
 | `rgb.mkv` | RGB panoramas in a Matroska container with HEVC, `libx265`, CRF 6, and `yuv444p10le`. |
 | `normal.mkv` | World-space shading normals encoded as RGB and stored with the same lossy video settings. After converting the video frame to RGB8, decode each vector as `2 * rgb / 255 - 1` and normalize it on valid pixels. |
-| `depth/NNNNNN.exr` | Original OpenEXR depth for frame `NNNNNN`. The `V` channel stores float16 ray distance in meters. Depth is valid where it is finite, positive, and below the camera's far clip distance in meters. |
+| `depth.h5` | One HDF5 file per scene. The `depth` dataset stores float16 ray distances in meters in `(frame, height, width)` order. Each frame occupies one chunk with byte shuffle, lossless Zstandard level 19 compression, and a Fletcher32 checksum. |
 | `transforms.json` | Frame indices, trajectory timestamps, projection metadata, and camera transforms. `camera_to_world_cv_m` maps OpenCV camera coordinates (+X right, +Y down, +Z forward) to world coordinates in meters. Equirectangular frames have `intrinsic_matrix: null`. |
 
-Video frames in display order and depth filenames use the same zero-based index as `frames[].index` in `transforms.json`. The videos are packaged at 30 fps, while the trajectories were sampled at 2 Hz. Use `frames[].timestamp_seconds` for the trajectory time. The `file_path` and `normal_path` fields retain the original PNG filenames, and the loader reads the corresponding frames from the two videos.
+The HDF5 frame index and decoded video display order use the same zero-based index as `frames[].index` in `transforms.json`. The videos are packaged at 30 fps, while the trajectories were sampled at 2 Hz. Use `frames[].timestamp_seconds` for the trajectory time. The original PNG and EXR paths in `transforms.json` preserve the frame numbering.
+
+The HDF5 depth values preserve the original EXR float16 `V` channel. Depth is valid where it is finite, positive, and below the camera's far clip distance in meters. The loader also supports earlier gzip-compressed `depth.h5` files and scenes with per-frame `depth/*.exr` files.
 
 ## Usage
 
@@ -79,9 +81,9 @@ for frame in scene.iter_frames(start=0, stop=min(8, len(scene))):
     timestamp = frame["timestamp_seconds"]   # Seconds along the trajectory
 ```
 
-`start` is inclusive and `stop` is exclusive. Omit `stop` to read to the end. For RGB-only reading, pass `modalities=("rgb",)`. Use `scene.read_frame(index)` for a single frame. The video decoders start at the beginning of the scene, so use one `iter_frames` call for a range of nearby frames. When requesting normals, the loader reads depth to build the validity mask and returns zero vectors at invalid pixels.
+`start` is inclusive and `stop` is exclusive. Omit `stop` to read to the end. For RGB-only reading, pass `modalities=("rgb",)`. For depth-only reading, `scene.read_frame(index, modalities=("depth",))` reads the requested depth frame directly. The video decoders start at the beginning of the scene, so use one `iter_frames` call for a range of nearby frames. When requesting normals, the loader reads depth to build the validity mask and returns zero vectors at invalid pixels.
 
-Validate a scene by checking its depth filenames and decoding both video streams to verify the expected frame counts and dimensions.
+Validate a scene by decoding both video streams and checking the depth data against the expected frame count and dimensions.
 
 ```bash
 python -m habi12k validate "/path/to/HABI-12K/1K/<scene_id>"

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import av
+import h5py
 import numpy as np
 import OpenEXR
 
@@ -20,6 +21,7 @@ class Scene:
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
+        self._depth_path = self.path / "depth.h5"
         with (self.path / "transforms.json").open(encoding="utf-8") as handle:
             self.metadata = json.load(handle)
 
@@ -59,10 +61,12 @@ class Scene:
             return
 
         with ExitStack() as stack:
+            needs_depth = bool(requested.intersection(("depth", "normal")))
+            depth_dataset = self._open_depth(stack) if needs_depth else None
             videos = {
                 name: self._open_video(stack, name) for name in VIDEO_MODALITIES if name in requested
             }
-            for index in range(stop):
+            for index in range(0 if videos else start, stop):
                 images = {}
                 for name, video in videos.items():
                     image = next(video, None)
@@ -72,7 +76,8 @@ class Scene:
                     if index >= start:
                         images[name] = self._video_rgb(image, name, index)
                 if index >= start:
-                    yield self._assemble_frame(index, images, requested)
+                    depth = self._read_depth(index, depth_dataset) if needs_depth else None
+                    yield self._assemble_frame(index, images, requested, depth)
 
             if stop == len(self):
                 for name, video in videos.items():
@@ -81,13 +86,15 @@ class Scene:
                         raise ValueError(f"{path}: extra frames after {stop}")
 
     def validate(self) -> None:
-        """Check the depth filenames and decode every frame in the scene."""
-        expected = {f"{index:06d}.exr" for index in range(len(self))}
-        actual = {path.name for path in (self.path / "depth").glob("*.exr")}
-        if actual != expected:
-            missing = sorted(expected - actual)
-            extra = sorted(actual - expected)
-            raise ValueError(f"{self.path / 'depth'}: missing {missing[:5]}, extra {extra[:5]}")
+        """Check the depth layout and decode every frame in the scene."""
+        legacy_dir = self.path / "depth"
+        if not self._depth_path.is_file() and legacy_dir.is_dir():
+            expected = {f"{index:06d}.exr" for index in range(len(self))}
+            actual = {path.name for path in legacy_dir.glob("*.exr")}
+            if actual != expected:
+                missing = sorted(expected - actual)
+                extra = sorted(actual - expected)
+                raise ValueError(f"{legacy_dir}: missing {missing[:5]}, extra {extra[:5]}")
         for _ in self.iter_frames():
             pass
 
@@ -105,7 +112,29 @@ class Scene:
             raise ValueError(f"{path}: unexpected dimensions or pixel format at frame {index}")
         return frame.to_ndarray(format="rgb24")
 
-    def _read_depth(self, index: int) -> np.ndarray:
+    def _open_depth(self, stack: ExitStack) -> h5py.Dataset | None:
+        if not self._depth_path.is_file():
+            if not (self.path / "depth").is_dir():
+                raise FileNotFoundError(f"{self.path}: expected depth.h5 or depth/*.exr")
+            return None
+
+        import hdf5plugin  # noqa: F401  (registers the Zstandard filter)
+
+        handle = stack.enter_context(h5py.File(self._depth_path, "r"))
+        if handle.attrs.get("schema_version") != "habi-depth-v1":
+            raise ValueError(f"{self._depth_path}: unsupported depth schema")
+        depth = handle.get("depth")
+        if not isinstance(depth, h5py.Dataset):
+            raise ValueError(f"{self._depth_path}: missing depth dataset")
+        shape = (len(self), *self._shape)
+        if depth.shape != shape or depth.dtype != np.dtype("<f2") or depth.attrs.get("units") != "m":
+            raise ValueError(f"{self._depth_path}: expected float16 depth in meters with shape {shape}")
+        return depth
+
+    def _read_depth(self, index: int, dataset: h5py.Dataset | None) -> np.ndarray:
+        if dataset is not None:
+            return dataset[index].astype(np.float32)
+
         path = self.path / "depth" / f"{index:06d}.exr"
         with OpenEXR.File(str(path), separate_channels=True) as image:
             channel = image.channels().get("V")
@@ -117,7 +146,7 @@ class Scene:
             return pixels.astype(np.float32)
 
     def _assemble_frame(
-        self, index: int, images: dict[str, np.ndarray], requested: set[str]
+        self, index: int, images: dict[str, np.ndarray], requested: set[str], depth: np.ndarray | None
     ) -> Frame:
         metadata = self._frames[index]
         pose = np.asarray(metadata["camera_to_world_cv_m"], dtype=np.float32)
@@ -130,8 +159,7 @@ class Scene:
         }
         if "rgb" in requested:
             result["rgb"] = images["rgb"]
-        if requested.intersection(("depth", "normal")):
-            depth = self._read_depth(index)
+        if depth is not None:
             valid = np.isfinite(depth) & (depth > 0) & (depth < self._far_clip_m)
             result["valid_mask"] = valid
             if "depth" in requested:

@@ -49,22 +49,38 @@ class DownloadSelectionTests(unittest.TestCase):
             download.REPO_ID, [rgb_path], repo_type="dataset", revision=REVISION
         )
 
-    def test_depth_and_metadata_exclude_rgb_and_normal(self):
-        depth_path = f"{SCENE}/depth/000000.exr"
+    def test_depth_and_metadata_prefer_hdf5(self):
+        depth_path = f"{SCENE}/depth.h5"
         metadata_path = f"{SCENE}/transforms.json"
-        self.api.list_repo_tree.return_value = iter([
-            folder(f"{SCENE}/depth"),
-            file(depth_path),
-            file(metadata_path),
-            file(f"{SCENE}/rgb.mkv"),
-            file(f"{SCENE}/normal.mkv"),
-            file(f"{SCENE}/depth/README.md"),
-        ])
+        self.api.list_repo_tree.return_value = iter([folder(SCENE)])
+        self.api.get_paths_info.return_value = [
+            folder(f"{SCENE}/depth"), file(depth_path), file(metadata_path)
+        ]
 
         selection = download.iter_files(self.api, REVISION, ["1K"], ["depth", "metadata"])
 
         self.assertEqual([entry.path for entry in selection], [depth_path, metadata_path])
-        self.api.get_paths_info.assert_not_called()
+        self.api.list_repo_tree.assert_called_once()
+        self.api.get_paths_info.assert_called_once_with(
+            download.REPO_ID, [depth_path, metadata_path, f"{SCENE}/depth"],
+            repo_type="dataset", revision=REVISION,
+        )
+
+    def test_depth_falls_back_to_legacy_exr_files(self):
+        depth_path = f"{SCENE}/depth/000000.exr"
+        self.api.list_repo_tree.side_effect = [
+            iter([folder(SCENE)]),
+            iter([file(depth_path), file(f"{SCENE}/depth/README.md")]),
+        ]
+        self.api.get_paths_info.return_value = [folder(f"{SCENE}/depth")]
+
+        selection = download.iter_files(self.api, REVISION, ["1K"], ["depth"])
+
+        self.assertEqual([entry.path for entry in selection], [depth_path])
+        self.api.list_repo_tree.assert_called_with(
+            download.REPO_ID, f"{SCENE}/depth", repo_type="dataset", revision=REVISION,
+            recursive=False,
+        )
 
     @patch("huggingface_hub.hf_hub_download")
     def test_only_selected_files_are_downloaded(self, hub_download):

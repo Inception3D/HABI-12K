@@ -20,8 +20,10 @@ REPO_ID = "Inception3D/HABI-12K"
 ENDPOINT = "https://hf-mirror.com"
 GROUPS = (*(f"{index}K" for index in range(1, 13)), "HABI-Bench")
 GROUP_NAMES = {group.lower(): group for group in GROUPS}
-SCENE_FILES = {"rgb": "rgb.mkv", "normal": "normal.mkv", "metadata": "transforms.json"}
-MODALITIES = (*SCENE_FILES, "depth")
+SCENE_FILES = {
+    "rgb": "rgb.mkv", "normal": "normal.mkv", "metadata": "transforms.json", "depth": "depth.h5",
+}
+MODALITIES = tuple(SCENE_FILES)
 
 
 def batches(items, size):
@@ -52,32 +54,36 @@ def iter_files(
 ) -> Iterator[RepoFile]:
     from huggingface_hub import RepoFile, RepoFolder
 
-    filenames = {name for mode, name in SCENE_FILES.items() if mode in modalities}
-    include_depth = "depth" in modalities
+    filenames = sorted(name for mode, name in SCENE_FILES.items() if mode in modalities)
+    if "depth" in modalities:
+        filenames.append("depth")  # Look up the legacy EXR folder alongside depth.h5.
+    if not filenames:
+        return
     for group in groups:
         entries = api.list_repo_tree(
-            REPO_ID, group, repo_type="dataset", revision=revision, recursive=include_depth
+            REPO_ID, group, repo_type="dataset", revision=revision, recursive=False
         )
-        if include_depth:
-            for entry in entries:
-                if isinstance(entry, RepoFile):
-                    parts = entry.path.split("/")
-                    scene_file = len(parts) == 3 and parts[-1] in filenames
-                    depth_frame = (
-                        len(parts) == 4 and parts[2] == "depth" and parts[-1].endswith(".exr")
+        scenes = (entry.path for entry in entries if isinstance(entry, RepoFolder))
+        # Keep the requested paths for each scene in the same lookup batch.
+        for batch in batches(scenes, 100 // len(filenames)):
+            paths = [f"{scene}/{name}" for scene in batch for name in filenames]
+            matches = api.get_paths_info(REPO_ID, paths, repo_type="dataset", revision=revision)
+            files = {entry.path for entry in matches if isinstance(entry, RepoFile)}
+            for entry in matches:
+                if isinstance(entry, RepoFile) and not entry.path.endswith("/depth"):
+                    yield entry
+                elif (
+                    isinstance(entry, RepoFolder)
+                    and entry.path.endswith("/depth")
+                    and f"{entry.path}.h5" not in files
+                ):
+                    legacy = api.list_repo_tree(
+                        REPO_ID, entry.path, repo_type="dataset", revision=revision, recursive=False
                     )
-                    if scene_file or depth_frame:
-                        yield entry
-        else:
-            # Look up only the selected files without listing each scene's depth frames.
-            paths = (
-                f"{entry.path}/{name}"
-                for entry in entries if isinstance(entry, RepoFolder)
-                for name in sorted(filenames)
-            )
-            for batch in batches(paths, 100):
-                matches = api.get_paths_info(REPO_ID, batch, repo_type="dataset", revision=revision)
-                yield from (entry for entry in matches if isinstance(entry, RepoFile))
+                    yield from (
+                        frame for frame in legacy
+                        if isinstance(frame, RepoFile) and frame.path.endswith(".exr")
+                    )
 
 
 def count_files(files: Iterable[RepoFile]) -> tuple[int, int]:
