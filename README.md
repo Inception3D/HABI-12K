@@ -4,6 +4,11 @@ HABI-12K is a synthetic indoor 3D dataset with 12,081 scenes and 2.16 million `2
 
 **Paper** · [arXiv](https://arxiv.org/abs/2611.37118) | **Dataset** · [Hugging Face](https://huggingface.co/datasets/Inception3D/HABI-12K) | **Project page** · [HABI-12K](https://sibo2rr.github.io/HABI-12K/)
 
+## Roadmap
+
+- [ ] Fix overly short camera trajectories in affected scenes.
+- [ ] Release 720p perspective videos at 24 fps.
+
 ## Download
 
 Run the downloader from the cloned repository with Python 3.10 or later.
@@ -88,11 +93,6 @@ Validate a scene by decoding both video streams and checking the depth data agai
 ```bash
 python -m habi12k validate "/path/to/HABI-12K/1K/<scene_id>"
 ```
-
-## Roadmap
-
-- [ ] Fix overly short camera trajectories in affected scenes.
-- [ ] Release 720p perspective videos at 24 fps.
 
 ## License
 
