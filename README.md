@@ -6,6 +6,7 @@ HABI-12K is a synthetic indoor 3D dataset with 12,081 scenes and 2.16 million `2
 
 ## Roadmap
 
+- [ ] Open-source the full codebase *(in progress)*.
 - [ ] Fix overly short camera trajectories in affected scenes.
 - [ ] Release 720p perspective videos at 24 fps.
 
