@@ -89,6 +89,11 @@ Validate a scene by decoding both video streams and checking the depth data agai
 python -m habi12k validate "/path/to/HABI-12K/1K/<scene_id>"
 ```
 
+## Roadmap
+
+- [ ] Fix overly short camera trajectories in affected scenes.
+- [ ] Release 720p perspective videos at 24 fps.
+
 ## License
 
 - **Dataset** · [Creative Commons Attribution-NonCommercial 4.0 International (CC-BY-NC-4.0)](https://creativecommons.org/licenses/by-nc/4.0/)
