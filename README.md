@@ -32,8 +32,6 @@ python scripts/download.py --groups 1K --modalities rgb --dry-run
 
 Use `--groups` to select one or more groups and `--modalities` to select any of `rgb`, `normal`, `depth`, and `metadata`. The loader requires `metadata` (`transforms.json`) and uses depth when reading normals. Omit `--groups` to include all currently published groups. Files keep their repository paths under `HABI-12K/`. Use `--output-dir` to choose another destination. Rerun the same command to resume a download via `https://hf-mirror.com`.
 
-The downloader retrieves the files available in the selected groups. During the upload, some scenes may have RGB, normals, and metadata before their `depth.h5` becomes available.
-
 ## Data format
 
 The main dataset is organized into `1K` through `12K`, and the held-out scenes are under `HABI-Bench`. Every group uses the scene layout shown under `1K/`.
@@ -70,9 +68,9 @@ The HDF5 depth values preserve the original EXR float16 `V` channel. Depth is va
 
 Blender exports 8-bit RGB PNGs using `save_render(..., scene=scene)`. The RGB export uses each source scene's color-management settings, including its view transform. The normal PNGs use Blender's Raw view transform for the encoded vector components.
 
-During video packaging, FFmpeg converts the PNGs to `yuv444p10le` before HEVC encoding. The packaging command leaves the RGB-to-YCbCr matrix to FFmpeg. A reference conversion with FFmpeg 6.1.1 matched BT.601. The inspected video streams signal limited range and leave the matrix unspecified.
+FFmpeg uses its default RGB-to-YCbCr conversion when packaging the PNGs as HEVC video in `yuv444p10le`.
 
-The loader uses each decoded frame's matrix and range tags. Unspecified tags fall back to BT.601 and limited range. The loader converts RGB and normal videos to full-range RGB8 before interpreting the normal channels.
+The loader decodes both videos to full-range RGB8 using each frame's matrix and range tags. It uses BT.601 for unspecified matrices and limited range for unspecified ranges.
 
 ## Usage
 
