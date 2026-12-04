@@ -64,6 +64,14 @@ The HDF5 frame index and decoded video display order use the same zero-based ind
 
 The HDF5 depth values preserve the original EXR float16 `V` channel. Depth is valid where it is finite, positive, and below the camera's far clip distance in meters. The loader also supports earlier gzip-compressed `depth.h5` files and scenes with per-frame `depth/*.exr` files.
 
+### Color handling
+
+Blender exports 8-bit RGB PNGs using `save_render(..., scene=scene)`. The RGB export uses each source scene's color-management settings, including its view transform. The normal PNGs use Blender's Raw view transform for the encoded vector components.
+
+During video packaging, FFmpeg converts the PNGs to `yuv444p10le` before HEVC encoding. The packaging command leaves the RGB-to-YCbCr matrix to FFmpeg. A reference conversion with FFmpeg 6.1.1 matched BT.601. The inspected video streams signal limited range and leave the matrix unspecified. Some also carry BT.709 primaries and an sRGB transfer tag. Primaries and transfer are independent of the matrix field.
+
+The loader converts decoded video frames to RGB8 using PyAV's default conversion settings.
+
 ## Usage
 
 Install the loader with Python 3.10 or later from the cloned repository.
