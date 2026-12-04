@@ -53,6 +53,8 @@ HABI-12K/
     └── <scene_id>/
 ```
 
+Blender Cycles renders RGB panoramas and normal maps at 256 samples per pixel (spp) and depth maps at 1 spp.
+
 | File | Contents |
 | --- | --- |
 | `rgb.mkv` | RGB panoramas in a Matroska container with HEVC, `libx265`, CRF 6, and `yuv444p10le`. |
