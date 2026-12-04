@@ -15,6 +15,22 @@ MODALITIES = ("rgb", "depth", "normal")
 VIDEO_MODALITIES = ("rgb", "normal")
 Frame = dict[str, float | int | np.ndarray]
 
+# FFmpeg AVColorSpace and AVColorRange IDs mapped to PyAV conversion options.
+_VIDEO_COLOR_MATRICES = {
+    1: "ITU709",
+    2: "ITU601",  # Unspecified: legacy BT.601 fallback.
+    4: "FCC",
+    5: "ITU601",  # BT470BG
+    6: "ITU601",  # SMPTE170M
+    7: "SMPTE240M",
+    9: "BT2020",  # BT.2020 non-constant luminance
+}
+_VIDEO_COLOR_RANGES = {
+    0: "MPEG",  # Unspecified: legacy limited-range fallback.
+    1: "MPEG",
+    2: "JPEG",
+}
+
 
 class Scene:
     """A directory containing one packaged HABI-12K trajectory."""
@@ -110,7 +126,23 @@ class Scene:
         if (frame.height, frame.width) != self._shape or frame.format.name != "yuv444p10le":
             path = self.path / f"{name}.mkv"
             raise ValueError(f"{path}: unexpected dimensions or pixel format at frame {index}")
-        return frame.to_ndarray(format="rgb24")
+
+        matrix_id = int(frame.colorspace)
+        range_id = int(frame.color_range)
+        matrix = _VIDEO_COLOR_MATRICES.get(matrix_id)
+        source_range = _VIDEO_COLOR_RANGES.get(range_id)
+        if matrix is None or source_range is None:
+            path = self.path / f"{name}.mkv"
+            raise ValueError(
+                f"{path}: unsupported color metadata at frame {index}: "
+                f"matrix={matrix_id}, range={range_id}"
+            )
+        return frame.to_ndarray(
+            format="rgb24",
+            src_colorspace=matrix,
+            src_color_range=source_range,
+            dst_color_range="JPEG",
+        )
 
     def _open_depth(self, stack: ExitStack) -> h5py.Dataset | None:
         if not self._depth_path.is_file():

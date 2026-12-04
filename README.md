@@ -70,11 +70,11 @@ Blender exports 8-bit RGB PNGs using `save_render(..., scene=scene)`. The RGB ex
 
 During video packaging, FFmpeg converts the PNGs to `yuv444p10le` before HEVC encoding. The packaging command leaves the RGB-to-YCbCr matrix to FFmpeg. A reference conversion with FFmpeg 6.1.1 matched BT.601. The inspected video streams signal limited range and leave the matrix unspecified. Some also carry BT.709 primaries and an sRGB transfer tag. Primaries and transfer are independent of the matrix field.
 
-The loader converts decoded video frames to RGB8 using PyAV's default conversion settings.
+The loader uses each decoded frame's matrix and range tags. Unspecified tags fall back to BT.601 and limited range. The loader converts RGB and normal videos to full-range RGB8 before interpreting the normal channels.
 
 ## Usage
 
-Install the loader with Python 3.10 or later from the cloned repository.
+Install the loader with Python 3.12 or later from the cloned repository.
 
 ```bash
 python -m pip install .
