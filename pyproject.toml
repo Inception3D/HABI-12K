@@ -16,5 +16,11 @@ dependencies = [
     "OpenEXR>=3.3,<4",
 ]
 
+[project.optional-dependencies]
+nvs = ["lpips==0.1.4", "opencv-python-headless", "Pillow", "scikit-image"]
+
 [tool.setuptools]
 packages = ["habi12k"]
+
+[tool.setuptools.package-data]
+habi12k = ["nvs_views.json"]

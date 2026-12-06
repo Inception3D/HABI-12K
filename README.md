@@ -103,6 +103,33 @@ Validate a scene by decoding both video streams and checking the depth data agai
 python -m habi12k validate "/path/to/HABI-12K/1K/<scene_id>"
 ```
 
+## Novel view synthesis benchmark
+
+Install the NVS evaluation dependencies from the cloned repository.
+
+```bash
+python -m pip install '.[nvs]'
+```
+
+Download the `HABI-Bench` RGB videos and camera metadata at the revision recorded in `habi12k/nvs_views.json`.
+
+```bash
+python scripts/download.py --groups HABI-Bench --modalities rgb metadata \
+  --revision be54c9ff13eb61ee063ba18175fc841d2c1ca171
+```
+
+Extract the fixed `512 × 512` perspective context and target views with `--views` set to `2`, `4`, `8`, or `16`.
+
+```bash
+python -m habi12k.nvs prepare HABI-12K/HABI-Bench nvs_eval_8 --views 8
+```
+
+Each prepared scene directory contains `cameras.json`, `context/<index>.png`, and `targets/<index>.png`. Save predicted target views as `<predictions>/<scene_id>/<index:06d>.png` (or `.npy` float arrays in `[0, 1]`), then compute PSNR, SSIM, and LPIPS (VGG).
+
+```bash
+python -m habi12k.nvs score nvs_eval_8 predictions_8 --output nvs_scores_8.json --device cuda
+```
+
 ## License
 
 - **Dataset** · [Creative Commons Attribution-NonCommercial 4.0 International (CC-BY-NC-4.0)](https://creativecommons.org/licenses/by-nc/4.0/)
