@@ -46,7 +46,7 @@ def prepare_scene(source: Path, output: Path, entry: dict, views: int, size: int
     metadata_path = source / "transforms.json"
     checksum = hashlib.sha256(metadata_path.read_bytes()).hexdigest()
     if checksum != entry["transforms_sha256"]:
-        raise ValueError(f"{metadata_path}: use the dataset revision recorded in the NVS manifest")
+        raise ValueError(f"{metadata_path}: transforms.json does not match the NVS manifest")
 
     scene = Scene(source)
     intrinsic = entry["intrinsics"]

@@ -111,11 +111,10 @@ Install the NVS evaluation dependencies from the cloned repository.
 python -m pip install '.[nvs]'
 ```
 
-Download the `HABI-Bench` RGB videos and camera metadata at the revision recorded in `habi12k/nvs_views.json`.
+Download the `HABI-Bench` RGB videos and camera metadata.
 
 ```bash
-python scripts/download.py --groups HABI-Bench --modalities rgb metadata \
-  --revision be54c9ff13eb61ee063ba18175fc841d2c1ca171
+python scripts/download.py --groups HABI-Bench --modalities rgb metadata
 ```
 
 Extract the fixed `512 × 512` perspective context and target views with `--views` set to `2`, `4`, `8`, or `16`.

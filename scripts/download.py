@@ -121,7 +121,6 @@ def main() -> int:
         help="Files to download (default: all modalities, including camera metadata).",
     )
     parser.add_argument("--output-dir", type=Path, default=Path("HABI-12K"))
-    parser.add_argument("--revision", default="main", help="Dataset branch, tag, or commit.")
     parser.add_argument("--workers", type=int, default=4, help="Concurrent downloads (default: 4).")
     parser.add_argument(
         "--dry-run", action="store_true", help="Count selected files without downloading them."
@@ -147,9 +146,7 @@ def main() -> int:
     )
     api = HfApi(endpoint=ENDPOINT, token=False)
     try:
-        revision = api.repo_info(
-            REPO_ID, repo_type="dataset", revision=args.revision, expand=["sha"]
-        ).sha
+        revision = api.repo_info(REPO_ID, repo_type="dataset", expand=["sha"]).sha
         if revision is None:
             raise ValueError("The dataset has no published revision.")
         groups = published_groups(api, revision, args.groups)

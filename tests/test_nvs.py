@@ -101,7 +101,7 @@ class NvsTests(unittest.TestCase):
                     self.assertEqual(image.size, (8, 8))
 
             bad_entry = {**entry, "transforms_sha256": "0" * 64}
-            with self.assertRaisesRegex(ValueError, "dataset revision"):
+            with self.assertRaisesRegex(ValueError, "NVS manifest"):
                 nvs.prepare_scene(source, root / "bad", bad_entry, views=2, size=8)
 
     def test_score_png_and_npy_predictions(self):
