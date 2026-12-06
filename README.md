@@ -125,9 +125,61 @@ python -m habi12k.nvs prepare HABI-12K/HABI-Bench nvs_eval_8 --views 8
 
 Each prepared scene directory contains `cameras.json`, `context/<index>.png`, and `targets/<index>.png`. Save predicted target views as `<predictions>/<scene_id>/<index:06d>.png` (or `.npy` float arrays in `[0, 1]`), then compute PSNR, SSIM, and LPIPS (VGG).
 
+Use the original floating-point renders to reproduce PSNR and SSIM computed before PNG quantization. The scorer prefers `.npy` when both formats exist and rounds RGB to 8 bits for LPIPS, following the paper evaluation.
+
 ```bash
 python -m habi12k.nvs score nvs_eval_8 predictions_8 --output nvs_scores_8.json --device cuda
 ```
+
+## Multi-view geometry benchmark
+
+Reconstruct the depths and camera poses of the **input views** from RGB. Choose 8, 16, or 32 views. Each scene has three fixed selections (seeds 20261101, 20261102, and 20261103). Within a seed, each larger set includes the smaller sets. Models receive the RGB images in chronological order.
+
+Install the geometry tools from this repository with Python 3.12 or later. Download RGB, depth, and metadata for HABI-Bench.
+
+```bash
+python -m pip install '.[geometry]' 'huggingface_hub>=1.0,<2'
+python scripts/download.py --groups HABI-Bench --modalities rgb depth metadata
+python -m habi12k.geometry prepare HABI-12K/HABI-Bench geometry_eval_8 --views 8
+```
+
+Preparation extracts 512 × 512 RGB images and reference camera-Z depths in meters. Each scene contains `rgb/<index:06d>.png`, `views.json` with integer frame indices for each seed, and a `ground_truth/` directory used for scoring. Give the model only the RGBs listed under that seed's `frame_ids`. Prepare each view count in a separate directory. For a smaller run, pass `--seed 20261101` and/or `--scenes <scene_id> ...`.
+
+Save predictions for each trial under `predictions_8/<scene_id>/seed<seed>/`. The two arrays use the order in `views.json`. This example assumes the model has already produced the depths and poses.
+
+```python
+import json
+from pathlib import Path
+
+import numpy as np
+
+seed = 20261101
+scene_id = "hospitality-hotel_guest_room-16c1dec865a959c882721aa45829291a"
+scene = Path("geometry_eval_8") / scene_id
+indices = json.loads((scene / "views.json").read_text())[str(seed)]["frame_ids"]
+frame_ids = [f"{index:06d}" for index in indices]
+out = Path("predictions_8") / scene_id / f"seed{seed}"
+out.mkdir(parents=True, exist_ok=True)
+np.save(out / "depth.npy", np.asarray(predicted_z_depth, dtype=np.float32))
+np.savez(out / "cameras.npz", frame_ids=frame_ids, camera_to_world=predicted_c2w)
+```
+
+`depth.npy` holds finite, positive camera-Z depths with shape `(views, 512, 512)`, in one scale shared across the trial. `camera_to_world` has shape `(views, 4, 4)` and uses OpenCV axes (+X right, +Y down, +Z forward) in a shared world frame. Convert world-to-camera predictions by inverting each matrix. The scorer checks the six-digit frame IDs against the trial before comparing the arrays.
+
+```bash
+python -m habi12k.geometry score geometry_eval_8 predictions_8 --output geometry_scores_8.json
+```
+
+The CPU scorer reports the following four metrics.
+
+| JSON field | Definition |
+|---|---|
+| `abs_rel` ↓ | Mean absolute relative depth error on valid reference pixels. Within each trial, one scale is fitted as median reference depth divided by median predicted depth across all scored views. |
+| `delta1_percent` ↑ | Percentage of valid pixels with a scaled depth ratio below 1.25 in both directions. |
+| `ate_m` ↓ | Root mean squared camera-center error in meters after Umeyama Sim(3) alignment. |
+| `auc30_percent` ↑ | Mean percentage of camera pairs whose pose error is below each integer threshold from 1° to 30°. Pair error is the larger of the relative rotation angle and the directed translation angle. The paper's scorer assigns a 90° translation error to pairs with coincident reference or predicted camera centers. |
+
+The JSON contains each trial, each scene's mean over the selected seeds, and the equally weighted mean over scenes. `all_views` scores the entire input set. `fixed_8_views` fits and scores the same eight anchor views at every budget.
 
 ## License
 

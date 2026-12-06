@@ -17,10 +17,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+geometry = ["opencv-python-headless", "Pillow"]
 nvs = ["lpips==0.1.4", "opencv-python-headless", "Pillow", "scikit-image"]
 
 [tool.setuptools]
 packages = ["habi12k"]
 
 [tool.setuptools.package-data]
-habi12k = ["nvs_views.json"]
+habi12k = ["nvs_views.json", "geometry_views.json"]
