@@ -50,11 +50,11 @@ def write_test_scene(directory: Path, frames: int = 6, width: int = 32, height: 
 class NvsTests(unittest.TestCase):
     def test_manifest_integrity(self):
         manifest = nvs.read_json(nvs.MANIFEST)
-        self.assertEqual(manifest["protocol"], "habi-bench-nvs-v1")
+        self.assertEqual(manifest["protocol"], "habi-bench-nvs-v2")
         self.assertEqual(manifest["image_size"], 512)
         self.assertEqual(len(manifest["dataset_revision"]), 40)
         scenes = manifest["scenes"]
-        self.assertEqual(len(scenes), 113)
+        self.assertEqual(len(scenes), 115)
         for name, entry in scenes.items():
             with self.subTest(scene=name):
                 self.assertEqual(len(entry["transforms_sha256"]), 64)
@@ -134,7 +134,7 @@ class NvsTests(unittest.TestCase):
                 ],
             })
             nvs.write_json(prepared / "evaluation.json", {
-                "protocol": "habi-bench-nvs-v1",
+                "protocol": "habi-bench-nvs-v2",
                 "dataset_revision": "a" * 40,
                 "context_views": 2,
                 "scenes": ["scene_a"],
