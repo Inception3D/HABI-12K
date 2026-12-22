@@ -135,9 +135,11 @@ python -m habi12k.nvs score nvs_eval_8 predictions_8 --output nvs_scores_8.json 
 
 ## Multi-view geometry benchmark
 
-Reconstruct the depths and camera poses of the **input views** from RGB. Choose 8, 16, or 32 views. Each scene has three fixed selections (seeds 20261101, 20261102, and 20261103). Within a seed, each larger set includes the smaller sets. Models receive the RGB images in chronological order.
+Reconstruct the depths and camera poses of the **input views** from RGB. Choose 8, 16, or 32 views. Each of the 115 scenes has three fixed selections (seeds 20261101, 20261102, and 20261103). Within a seed, each larger set includes the smaller sets. Models receive the RGB images in chronological order.
 
 Install the geometry tools from this repository with Python 3.12 or later. Download RGB, depth, and metadata for HABI-Bench.
+
+If you prepared an earlier split, refresh the data with the download command below and rerun `prepare` in a new output directory for each view count. The [geometry manifest](habi12k/geometry_views.json) records the dataset revision and selected frames.
 
 ```bash
 python -m pip install '.[geometry]' 'huggingface_hub>=1.0,<2'

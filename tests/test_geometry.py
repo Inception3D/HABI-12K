@@ -16,7 +16,7 @@ class GeometryTests(unittest.TestCase):
     def test_manifest(self):
         manifest = geometry.read_json(geometry.MANIFEST)
         nvs = geometry.read_json(geometry.MANIFEST.with_name("nvs_views.json"))
-        self.assertEqual(len(manifest["scenes"]), 113)
+        self.assertEqual(len(manifest["scenes"]), 115)
         self.assertEqual(list(manifest["scenes"]), list(nvs["scenes"]))
         self.assertEqual(manifest["dataset_revision"], nvs["dataset_revision"])
         self.assertEqual(manifest["seeds"], list(geometry.SEEDS))
